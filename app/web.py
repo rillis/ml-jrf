@@ -4,7 +4,7 @@ import os
 import threading
 import time
 
-from flask import Flask, g, request
+from flask import Flask, abort, g, request, send_from_directory
 
 from app import config, db, log
 from app import queue as default_queue
@@ -12,6 +12,7 @@ from app.handlers import RECHECK_HANDLERS, route
 from app.ml import MLClient, TokenInvalid
 
 _logger = log.get('web')
+IMGS_DIR = os.path.join(os.path.dirname(__file__), 'imgs')
 _security = log.get('security')
 
 
@@ -131,6 +132,13 @@ def create_app(queue=default_queue, save_post_fn=None, token_ping=None):
 
         _logger.info(f'POST {topic} {resource}: {result}', extra={'color': log.BLUE})
         return {'status': 'queued', 'result': result}, 200
+
+    @app.get('/imgs/<name>')
+    def imgs(name):
+        """Avatares e ícones dos alertas, buscados pelo Discord."""
+        if not name.endswith('.png'):
+            abort(404)
+        return send_from_directory(IMGS_DIR, name, mimetype='image/png', max_age=86400)
 
     @app.route('/token/ping', methods=['GET', 'POST'])
     def token_ping_view():

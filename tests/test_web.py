@@ -214,3 +214,23 @@ def test_ping_pelo_tunel_404(no_db, tmp_path):
     ml = PingML(tmp_path)
     r = _ping_client(ml).post('/token/ping', headers={'CF-Connecting-IP': '1.2.3.4'})
     assert r.status_code == 404 and ml.calls == 0
+
+
+def test_imgs_serve_png(setup):
+    client, _, _ = setup
+    r = client.get('/imgs/venda.png', headers={'CF-Connecting-IP': '1.2.3.4'})
+    assert r.status_code == 200 and r.mimetype == 'image/png' and r.data[:4] == b'\x89PNG'
+
+
+@pytest.mark.parametrize('path', ['/imgs/nao_existe.png', '/imgs/web.py', '/imgs/..%2Fweb.py', '/imgs/../web.py'])
+def test_imgs_404(setup, path):
+    client, _, _ = setup
+    assert client.get(path).status_code == 404
+
+
+def test_avatares_existem():
+    import os
+    from app import config
+    from app.web import IMGS_DIR
+    for info in config.INFOS.values():
+        assert os.path.exists(os.path.join(IMGS_DIR, info['avatar_url'].rsplit('/', 1)[1]))

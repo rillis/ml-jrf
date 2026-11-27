@@ -62,8 +62,8 @@ PING_CACHE_SECONDS = _env('PING_CACHE_SECONDS', 10, float)  # /token/ping reapro
 LATE_NOTICE_HOURS = 24
 TIMEZONE = 'America/Sao_Paulo'
 
-# Avatares e cargos dos alertas
-_URLBASE_AVATARS = 'https://dash.rillis.com.br/imgs/'
+# Avatares e cargos dos alertas (servidos pelo próprio ml-jrf em /imgs, a partir de app/imgs)
+_URLBASE_AVATARS = _env('IMGS_BASE_URL', 'https://api1.rillis.com.br/imgs/')
 
 INFOS = {
     'venda': {
