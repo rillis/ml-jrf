@@ -162,3 +162,13 @@ def test_heartbeat_a_cada_job(monkeypatch, tmp_path):
     with_handler(monkeypatch, lambda d, j, ml: Outcome.skip('ok'))
     Worker(queue=FakeQueue([job()]), ml=object(), discord=FakeDiscord()).run_once()
     assert hb.exists()
+
+
+def test_debug_true_marca_o_alerta(monkeypatch):
+    with_handler(monkeypatch, lambda d, j, ml: Outcome(payload={'content': 'Nova venda'}, channel='main'))
+    discord = FakeDiscord()
+    w = Worker(queue=FakeQueue(), ml=object(), discord=discord)
+    w.process(job(is_debug=1))
+    w.process(job(is_debug=0))
+    assert discord.sent[0][1]['content'] == '🧪 **[DEBUG]** Nova venda'
+    assert discord.sent[1][1]['content'] == 'Nova venda'

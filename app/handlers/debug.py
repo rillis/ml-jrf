@@ -14,6 +14,17 @@ def payload_for(title, content, method='POST'):
     }
 
 
+DEBUG_TAG = '🧪 **[DEBUG]**'
+
+
+def mark_debug(payload):
+    """Identifica no Discord um alerta reenviado com debug: true."""
+    marked = dict(payload)
+    content = marked.get('content')
+    marked['content'] = f'{DEBUG_TAG} {content}' if content else DEBUG_TAG
+    return marked
+
+
 def handle(data, job, ml=None, now=None):
     """Notificação sem handler: manda o conteúdo bruto para o canal de debug."""
     body = json.dumps(data, ensure_ascii=False, indent=1)

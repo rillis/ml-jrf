@@ -38,7 +38,10 @@ class Worker:
         try:
             outcome = handler(data, job, self.ml)
             if outcome.payload is not None:
-                self.discord.send(outcome.payload, outcome.channel)
+                payload = outcome.payload
+                if job.get('is_debug') or data.get('debug'):
+                    payload = debug_handler.mark_debug(payload)
+                self.discord.send(payload, outcome.channel)
         except TokenInvalid as err:
             self._token_invalid(job, err, rid)
             return 'paused'
