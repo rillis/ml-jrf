@@ -12,47 +12,23 @@ Recebe as notificações (webhooks) do Mercado Livre em `https://api1.rillis.com
 4. `GET /imgs/<nome>.png` serve os avatares e ícones dos alertas (arquivos em `app/imgs`), que o Discord busca em `https://api1.rillis.com.br/imgs/`. Para trocar uma imagem, substitua o arquivo e faça o rebuild.
 5. `GET /health` mostra a fila (pendentes, falhas, atrasados), o heartbeat do worker e se o token está OK. Fica `503` se o banco cair, o worker parar, a fila atrasar mais de 5 min ou o token for recusado.
 
-## Ping do token
+## Token do ML
 
-Outros serviços que usam o `tokens.json` do ml-jrf (como o ml-ia) podem pedir para ele conferir o token quando tomarem um 401, sem esperar o ml-jrf topar com o erro sozinho:
+O token vem do [ml-tokens](https://github.com/rillis/ml-tokens) (`ML_TOKENS_URL` e `ML_TOKEN_NOME` no `.env`): o ml-jrf pede o token pela API e, se o ML responder 401, chama o ping do ml-tokens e busca o token de novo. O ml-jrf nunca renova o token.
 
-```bash
-curl -X POST http://192.168.15.11:52003/token/ping
-```
-
-O ml-jrf faz um `GET /users/me` no ML. Se o token tiver vencido, renova e grava no `tokens.json`. Depois é só reler o arquivo. Também aceita `GET`.
-
-| Resposta | Significado |
-|---|---|
-| `200 {"status": "ok", "renovado": false}` | token válido, nada mudou |
-| `200 {"status": "ok", "renovado": true}` | token renovado: releia o `tokens.json` |
-| `503 {"status": "token_invalido"}` | refresh token recusado: precisa reautorizar (veja abaixo) |
-| `502 {"status": "erro", "erro": "..."}` | não deu para falar com o ML; tente de novo depois |
-
-Pings seguidos reaproveitam o último resultado por 10 s (`PING_CACHE_SECONDS`), indicado por `"cache": true`.
-
-## Token do ML recusado
-
-Se o ML recusar o refresh token (revogado ou expirado), a fila **pausa**: as notificações ficam guardadas, sem gastar tentativas. Sai **um** aviso no canal de debug com o passo a passo, e outro quando voltar. Para reautorizar:
-
-```bash
-docker exec ml-jrf python -m scripts.authorize --url            # mostra a URL de autorização
-docker exec ml-jrf python -m scripts.authorize --code <code> --redirect-uri <uri do app>
-```
-
-Com `ML_REDIRECT_URI` no `.env`, o `--redirect-uri` pode ser omitido. O worker retoma sozinho em até 5 min.
+Se o ml-tokens disser que o token foi recusado (`503`), a fila **pausa**: as notificações ficam guardadas, sem gastar tentativas. Sai **um** aviso no canal de debug com o comando para reautorizar no ml-tokens, e outro quando voltar. O worker retoma sozinho em até 5 min depois da reautorização.
 
 ## Deploy
 
 ```bash
 cp .env.example .env   # e preencha
-mkdir -p data logs && cp <tokens.json atual> data/tokens.json
+mkdir -p data logs
 docker compose run --rm ml-jrf python -m scripts.migrate     # cria a tabela (idempotente)
 docker compose up -d --build
 docker logs -f ml-jrf
 ```
 
-O código vai dentro da imagem: depois de qualquer alteração, rode `docker compose up -d --build`. Só `data/` (tokens.json) e `logs/` (security.log, com rotação de 5 MB x 3) são montados.
+O código vai dentro da imagem: depois de qualquer alteração, rode `docker compose up -d --build`. Só `data/` e `logs/` (security.log, com rotação de 5 MB x 3) são montados.
 
 ## Testes
 

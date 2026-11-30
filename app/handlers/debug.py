@@ -31,19 +31,12 @@ def handle(data, job, ml=None, now=None):
     return Outcome(payload=payload_for('Conteúdo da Requisição:', body), channel='debug', note='sem handler')
 
 
-def authorize_url():
-    uri = config.ML_REDIRECT_URI or '<redirect_uri do app>'
-    return (f'https://auth.mercadolivre.com.br/authorization?response_type=code'
-            f'&client_id={config.APP_ID}&redirect_uri={uri}')
-
-
 def token_invalid_payload(error):
     info = config.INFOS['debug']
-    uri = config.ML_REDIRECT_URI or '<redirect_uri>'
     steps = (
-        f'1. Abra (logado na conta {config.CONTA}): {authorize_url()}\n'
-        '2. Copie o `code=` da URL para onde o ML redirecionar\n'
-        f'3. No servidor: `docker exec ml-jrf python -m scripts.authorize --code <code> --redirect-uri {uri}`\n'
+        f'O token `{config.ML_TOKEN_NOME}` do ml-tokens foi recusado pelo ML. Para reautorizar, no servidor:\n'
+        f'`docker exec -it ml-tokens python -m scripts.autorizar {config.ML_TOKEN_NOME}`\n'
+        f'e faça login na conta {config.CONTA} no link que ele mostrar.\n'
         'As notificações ficam guardadas na fila e saem sozinhas quando o token voltar.'
     )
     return {

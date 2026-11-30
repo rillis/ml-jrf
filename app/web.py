@@ -1,7 +1,6 @@
 """Endpoint que recebe as notificações do Mercado Livre e só enfileira."""
 import json
 import os
-import threading
 import time
 
 from flask import Flask, abort, g, request, send_from_directory
@@ -9,7 +8,6 @@ from flask import Flask, abort, g, request, send_from_directory
 from app import config, db, log
 from app import queue as default_queue
 from app.handlers import RECHECK_HANDLERS, route
-from app.ml import MLClient, TokenInvalid
 
 _logger = log.get('web')
 IMGS_DIR = os.path.join(os.path.dirname(__file__), 'imgs')
@@ -36,52 +34,10 @@ def save_post(data):
     )
 
 
-class TokenPing:
-    """Confere o token com uma chamada leve ao ML; num 401 o MLClient renova.
-
-    Pings seguidos (vários serviços tomando 401 juntos) esperam o primeiro e
-    reaproveitam o resultado por PING_CACHE_SECONDS, sem chamar o ML de novo.
-    """
-
-    def __init__(self, ml=None, now=time.monotonic):
-        self._ml = ml
-        self._now = now
-        self._lock = threading.Lock()
-        self._last = None  # (quando, corpo, status)
-
-    @property
-    def ml(self):
-        if self._ml is None:
-            self._ml = MLClient()
-        return self._ml
-
-    def __call__(self):
-        with self._lock:
-            if self._last and self._now() - self._last[0] < config.PING_CACHE_SECONDS:
-                return {**self._last[1], 'cache': True}, self._last[2]
-            before = self.ml.tokens.read().get('token', '')
-            try:
-                self.ml.get('/users/me')
-            except TokenInvalid as err:
-                _logger.error(f'Ping: refresh token recusado pelo ML: {err}')
-                result = {'status': 'token_invalido', 'renovado': False}, 503
-            except Exception as err:  # noqa: BLE001
-                _logger.warning(f'Ping: não consegui conferir o token: {err}')
-                return {'status': 'erro', 'erro': str(err)[:300]}, 502  # erro passageiro não fica em cache
-            else:
-                renewed = self.ml.tokens.read().get('token', '') != before
-                if renewed:
-                    _logger.info('Ping: token renovado', extra={'color': log.GREEN})
-                result = {'status': 'ok', 'renovado': renewed}, 200
-            self._last = (self._now(), *result)
-            return {**result[0], 'cache': False}, result[1]
-
-
-def create_app(queue=default_queue, save_post_fn=None, token_ping=None):
+def create_app(queue=default_queue, save_post_fn=None):
     app = Flask(__name__)
     log.setup('web')
     save = save_post_fn or save_post
-    ping = token_ping or TokenPing()
 
     @app.before_request
     def _start():
@@ -139,12 +95,6 @@ def create_app(queue=default_queue, save_post_fn=None, token_ping=None):
         if not name.endswith('.png'):
             abort(404)
         return send_from_directory(IMGS_DIR, name, mimetype='image/png', max_age=86400)
-
-    @app.route('/token/ping', methods=['GET', 'POST'])
-    def token_ping_view():
-        if request.headers.get('CF-Connecting-IP'):  # só para a rede local, não pelo túnel
-            return {'status': 'not_found'}, 404
-        return ping()
 
     @app.get('/health')
     def health():

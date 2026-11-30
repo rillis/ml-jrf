@@ -27,12 +27,12 @@ ENSAIO = _bool(_env('ENSAIO', '0'))
 
 # Mercado Livre
 APP_ID = _env('ML_APP_ID', 0, int)
-SECRET_KEY = _env('ML_SECRET_KEY', '')
 SELLER_ID = _env('ML_SELLER_ID', 0, int)
 CONTA = _env('ML_CONTA', '')
 ML_API_URL = 'https://api.mercadolibre.com'
-ML_TOKEN_URL = 'https://api.mercadolibre.com/oauth/token'
-TOKENS_FILE = _env('TOKENS_FILE', 'data/tokens.json')
+# Token: vem do ml-tokens
+ML_TOKENS_URL = _env('ML_TOKENS_URL', '') or ''
+ML_TOKEN_NOME = _env('ML_TOKEN_NOME', '') or ''
 
 # MySQL
 DB_HOST = _env('DB_HOST', '127.0.0.1')
@@ -57,8 +57,6 @@ HEARTBEAT_MAX_AGE = 300  # /health fica unhealthy (um job lento com a API do ML 
 # O vigia do entrypoint.sh reinicia o container com heartbeat mais velho que WATCHDOG_MAX_AGE (padrão 600s)
 TOKEN_PAUSE_SECONDS = 300  # com token inválido, a fila pausa e testa de novo a cada 5 min
 TOKEN_INVALID_FILE = _env('TOKEN_INVALID_FILE', '/tmp/ml-jrf-token-invalid')
-ML_REDIRECT_URI = _env('ML_REDIRECT_URI', '')
-PING_CACHE_SECONDS = _env('PING_CACHE_SECONDS', 10, float)  # /token/ping reaproveita o resultado por esse tempo
 LATE_NOTICE_HOURS = 24
 TIMEZONE = 'America/Sao_Paulo'
 

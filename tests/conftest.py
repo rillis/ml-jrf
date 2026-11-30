@@ -10,12 +10,12 @@ os.environ.update({
     'ML_APP_ID': '999999',
     'ML_SELLER_ID': '111111',
     'ML_CONTA': 'LOJA_TESTE',
-    'ML_SECRET_KEY': 'segredo',
     'DISCORD_WEBHOOK_URL': 'https://discord.test/main',
     'DISCORD_WEBHOOK_URL_DEBUG': 'https://discord.test/debug',
     'LOG_DIR': os.path.join(_TMP, 'logs'),
     'HEARTBEAT_FILE': os.path.join(_TMP, 'heartbeat'),
-    'TOKENS_FILE': os.path.join(_TMP, 'tokens.json'),
+    'ML_TOKENS_URL': 'http://tokens.test',
+    'ML_TOKEN_NOME': 'loja',
     'ENSAIO': '0',
 })
 
