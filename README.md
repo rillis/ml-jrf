@@ -1,6 +1,6 @@
 # ml-jrf
 
-Recebe as notificações (webhooks) do Mercado Livre em `https://api1.rillis.com.br` (porta 52003, via cloudflared) e manda alertas para o Discord: vendas, mensagens, perguntas e reclamações.
+Recebe as notificações (webhooks) do Mercado Livre pelo endereço público do servidor (via cloudflared) e manda alertas para o Discord: vendas, mensagens, perguntas e reclamações.
 
 ## Como funciona
 
@@ -9,12 +9,12 @@ Recebe as notificações (webhooks) do Mercado Livre em `https://api1.rillis.com
    - Falhou? Tenta de novo em 30s, 2min, 10min, 30min e 1h. Se todas falharem, o job vira `failed` e sai um aviso no webhook de debug.
    - Deduplicação: `dedup_key` UNIQUE (o `resource`). Pedidos, mensagens e perguntas alertam uma vez só. Reclamações voltam para a fila a cada notificação e só alertam quando o número de mensagens muda (`alert_key`).
 3. Os dois processos rodam no mesmo container (`entrypoint.sh`). Se um morrer, o container sai e o Docker reinicia. Um vigia no `entrypoint.sh` também derruba o container se o worker ficar mais de 10 min sem heartbeat (`WATCHDOG_MAX_AGE`), porque o Docker não reinicia container só por estar `unhealthy`.
-4. `GET /imgs/<nome>.png` serve os avatares e ícones dos alertas (arquivos em `app/imgs`), que o Discord busca em `https://api1.rillis.com.br/imgs/`. Para trocar uma imagem, substitua o arquivo e faça o rebuild.
+4. `GET /imgs/<nome>.png` serve os avatares e ícones dos alertas (arquivos em `app/imgs`), que o Discord busca pelo mesmo endereço público, em `/imgs/`. Para trocar uma imagem, substitua o arquivo e faça o rebuild.
 5. `GET /health` mostra a fila (pendentes, falhas, atrasados), o heartbeat do worker e se o token está OK. Fica `503` se o banco cair, o worker parar, a fila atrasar mais de 5 min ou o token for recusado.
 
 ## Token do ML
 
-O token vem do [ml-tokens](https://github.com/rillis/ml-tokens) (`ML_TOKENS_URL` e `ML_TOKEN_NOME` no `.env`): o ml-jrf pede o token pela API e, se o ML responder 401, chama o ping do ml-tokens e busca o token de novo. O ml-jrf nunca renova o token.
+O token vem do ml-tokens (`ML_TOKENS_URL` e `ML_TOKEN_NOME` no `.env`): o ml-jrf pede o token pela API e, se o ML responder 401, chama o ping do ml-tokens e busca o token de novo. O ml-jrf nunca renova o token.
 
 Se o ml-tokens disser que o token foi recusado (`503`), a fila **pausa**: as notificações ficam guardadas, sem gastar tentativas. Sai **um** aviso no canal de debug com o comando para reautorizar no ml-tokens, e outro quando voltar. O worker retoma sozinho em até 5 min depois da reautorização.
 
@@ -49,4 +49,4 @@ UPDATE webhook_queue SET status='pending', attempts=0, next_attempt_at=NOW() WHE
 
 ## Ensaio
 
-Com `ENSAIO=1`, a instância usa a tabela `webhook_queue_ensaio`, não grava `posts` nem histórico e não menciona cargos. Use apontando `DISCORD_WEBHOOK_URL` para o webhook de debug. Para reenviar notificações reais: `python -m scripts.replay --url http://127.0.0.1:8000/`.
+Com `ENSAIO=1`, a instância usa a tabela `webhook_queue_ensaio`, não grava `posts` nem histórico e não menciona cargos. Use apontando `DISCORD_WEBHOOK_URL` para o webhook de debug. Para reenviar notificações reais: `python -m scripts.replay --url <endereço do ml-jrf>/`.
